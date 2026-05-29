@@ -1,0 +1,78 @@
+{% extends 'monitoreo/base.html' %}
+
+{% block content %}
+<div class="card shadow-sm border-0">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+        <h2 class="h4 mb-0 text-primary fw-bold">Historial de Reportes Hidricos</h2>
+        <div class="text-end">
+            {% if promedio_ph is not None %}
+                <span class="badge bg-primary rounded-pill px-3">Promedio pH: {{ promedio_ph }}</span>
+            {% endif %}
+            <span class="badge bg-secondary rounded-pill px-3">Reportes: {{ total }}</span>
+            <span class="badge bg-danger rounded-pill px-3">Alertas: {{ total_alertas }}</span>
+        </div>
+    </div>
+
+    <div class="card-body">
+        {% if alerta %}
+        <div class="alert alert-warning d-flex align-items-center mb-4 border-0 shadow-sm" role="alert">
+            <div>
+                <strong>Atencion Sanitaria:</strong> El promedio de pH ({{ promedio_ph }}) esta fuera del rango seguro (6.5 - 8.5).
+            </div>
+        </div>
+        {% endif %}
+
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>#</th>
+                        <th>Ubicacion</th>
+                        <th>Fuente</th>
+                        <th>Mediciones</th>
+                        <th>Estado</th>
+                        <th>Fecha</th>
+                        <th>Reportado por</th>
+                        {% if user.is_staff %}<th class="text-end">Acciones</th>{% endif %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in reportes %}
+                    <tr>
+                        <td class="text-muted">#{{ r.id }}</td>
+                        <td class="fw-bold">{{ r.ubicacion.nombre }} <small class="text-muted d-block">{{ r.ubicacion.region }}</small></td>
+                        <td>{{ r.fuente.get_tipo_display }}</td>
+                        <td>
+                            {% for m in r.mediciones.all %}
+                                <span class="badge {% if m.fuera_de_rango %}bg-danger-subtle text-danger{% else %}bg-info-subtle text-info{% endif %} me-1">
+                                    {{ m.parametro.nombre }}: {{ m.valor }}{% if m.parametro.unidad %} {{ m.parametro.unidad }}{% endif %}
+                                </span>
+                            {% empty %}
+                                <span class="text-muted small">sin mediciones</span>
+                            {% endfor %}
+                        </td>
+                        <td>
+                            {% if r.estado == 'pendiente' %}<span class="badge bg-warning text-dark">Pendiente</span>
+                            {% elif r.estado == 'revisado' %}<span class="badge bg-success">Revisado</span>
+                            {% else %}<span class="badge bg-secondary">{{ r.get_estado_display }}</span>{% endif %}
+                        </td>
+                        <td class="small text-muted">{{ r.fecha_reporte|date:"d/m/Y H:i" }}</td>
+                        <td class="small">{{ r.usuario.username|default:"anonimo" }}</td>
+                        {% if user.is_staff %}
+                        <td class="text-end">
+                            <a href="/admin/monitoreo/reporte/{{ r.id }}/change/" class="btn btn-sm btn-outline-primary">Editar</a>
+                            <a href="/admin/monitoreo/reporte/{{ r.id }}/delete/" class="btn btn-sm btn-outline-danger">Eliminar</a>
+                        </td>
+                        {% endif %}
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="{% if user.is_staff %}8{% else %}7{% endif %}" class="text-center py-4 text-muted">No hay reportes aun.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

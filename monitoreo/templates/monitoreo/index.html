@@ -1,0 +1,328 @@
+{% extends 'monitoreo/base.html' %}
+
+{% block content %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<div class="row g-4 mb-4">
+    <div class="col-md-7">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-header bg-white py-3">
+                <h4 class="mb-0 text-primary">Mapa Hidrico Nacional</h4>
+            </div>
+            <div class="card-body p-0">
+                <div id="mapa" style="height: 380px;"></div>
+            </div>
+            <div class="card-footer bg-white small text-muted">
+                Datos meteorologicos en vivo: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo API</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-5">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-header bg-white py-3">
+                <h4 class="mb-0 text-primary">Simbologia</h4>
+            </div>
+            <div class="card-body">
+                <h6 class="text-secondary fw-bold mb-2">Estado del punto</h6>
+                <table class="table table-sm align-middle mb-3">
+                    <tbody>
+                        <tr>
+                            <td style="width:40px;"><span style="display:inline-block;width:18px;height:18px;border-radius:50%;background:green;border:2px solid white;box-shadow:0 0 3px rgba(0,0,0,0.3);"></span></td>
+                            <td><strong>Sin alertas</strong><br><small class="text-muted">Mediciones dentro de norma</small></td>
+                        </tr>
+                        <tr>
+                            <td><span style="display:inline-block;width:18px;height:18px;border-radius:50%;background:orange;border:2px solid white;box-shadow:0 0 3px rgba(0,0,0,0.3);"></span></td>
+                            <td><strong>Alerta alta</strong><br><small class="text-muted">Algun parametro fuera de limite</small></td>
+                        </tr>
+                        <tr>
+                            <td><span style="display:inline-block;width:18px;height:18px;border-radius:50%;background:red;border:2px solid white;box-shadow:0 0 3px rgba(0,0,0,0.3);"></span></td>
+                            <td><strong>Critico</strong><br><small class="text-muted">Valor supera 50% del limite</small></td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <h6 class="text-secondary fw-bold mb-2">Indicadores en popup</h6>
+                <table class="table table-sm align-middle mb-3">
+                    <tbody>
+                        <tr>
+                            <td><span class="text-danger fw-bold">7.5 mg/L</span></td>
+                            <td><small>Medicion fuera de norma</small></td>
+                        </tr>
+                        <tr>
+                            <td><span style="color:#dc3545">Sequia</span></td>
+                            <td><small>&lt; 1 mm de lluvia en 7 dias</small></td>
+                        </tr>
+                        <tr>
+                            <td><span style="color:#fd7e14">Escasa</span></td>
+                            <td><small>1-10 mm en 7 dias</small></td>
+                        </tr>
+                        <tr>
+                            <td><span style="color:#198754">Normal</span></td>
+                            <td><small>&gt; 10 mm en 7 dias</small></td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <div class="alert alert-light border small mb-0">
+                    <strong>Tip:</strong> haz clic en cualquier punto del mapa para ver las mediciones del ultimo reporte y el clima reciente de la zona.
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-md-8">
+        <div class="card p-4 h-100 shadow-sm">
+            <h2 class="text-primary mb-4">{{ mensaje }}</h2>
+            <div class="row text-center mb-4">
+                <div class="col-6">
+                    <h3 class="fw-bold text-primary">{{ total_reportes }}</h3>
+                    <p class="text-muted small mb-0">Reportes en sistema</p>
+                </div>
+                <div class="col-6">
+                    <h3 class="fw-bold text-danger">{{ total_alertas }}</h3>
+                    <p class="text-muted small mb-0">Alertas activas</p>
+                </div>
+            </div>
+
+            <h4 class="mt-4 h5 d-flex align-items-center">
+                <span class="me-2"></span> Limites Permitidos (Norma chilena NCh 409 / OMS)
+            </h4>
+            <p class="small text-muted mb-3">Concentracion maxima permitida en agua potable. Valores en mg/L (excepto pH y Turbidez).</p>
+
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <div class="card border-info border-start border-4 h-100">
+                        <div class="card-body p-3">
+                            <h6 class="text-info fw-bold mb-2">Parametros Generales</h6>
+                            <table class="table table-sm mb-0">
+                                <tbody>
+                                    <tr><td>pH</td><td class="text-end fw-bold">6.5 - 8.5</td></tr>
+                                    <tr><td>Cloro libre</td><td class="text-end fw-bold">&le; 2.0 mg/L</td></tr>
+                                    <tr><td>Turbidez</td><td class="text-end fw-bold">&le; 5 NTU</td></tr>
+                                    <tr><td>Nitratos</td><td class="text-end fw-bold">&le; 50 mg/L</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-6">
+                    <div class="card border-warning border-start border-4 h-100">
+                        <div class="card-body p-3">
+                            <h6 class="text-warning fw-bold mb-2">Minerales (riesgo moderado)</h6>
+                            <table class="table table-sm mb-0">
+                                <tbody>
+                                    <tr><td>Magnesio</td><td class="text-end fw-bold">&le; 125 mg/L</td></tr>
+                                    <tr><td>Zinc</td><td class="text-end fw-bold">&le; 3.0 mg/L</td></tr>
+                                    <tr><td>Cobre</td><td class="text-end fw-bold">&le; 2.0 mg/L</td></tr>
+                                    <tr><td>Hierro</td><td class="text-end fw-bold">&le; 0.3 mg/L</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-12">
+                    <div class="card border-danger border-start border-4">
+                        <div class="card-body p-3">
+                            <h6 class="text-danger fw-bold mb-2">Metales pesados (riesgo alto - cancerigenos / neurotoxicos)</h6>
+                            <div class="row g-2">
+                                <div class="col-6 col-md-4">
+                                    <div class="d-flex justify-content-between border-bottom py-1">
+                                        <span>Plomo</span><strong class="text-danger">&le; 0.01 mg/L</strong>
+                                    </div>
+                                </div>
+                                <div class="col-6 col-md-4">
+                                    <div class="d-flex justify-content-between border-bottom py-1">
+                                        <span>Arsenico</span><strong class="text-danger">&le; 0.01 mg/L</strong>
+                                    </div>
+                                </div>
+                                <div class="col-6 col-md-4">
+                                    <div class="d-flex justify-content-between border-bottom py-1">
+                                        <span>Cadmio</span><strong class="text-danger">&le; 0.003 mg/L</strong>
+                                    </div>
+                                </div>
+                                <div class="col-6 col-md-4">
+                                    <div class="d-flex justify-content-between border-bottom py-1">
+                                        <span>Mercurio</span><strong class="text-danger">&le; 0.001 mg/L</strong>
+                                    </div>
+                                </div>
+                                <div class="col-6 col-md-4">
+                                    <div class="d-flex justify-content-between border-bottom py-1">
+                                        <span>Cromo VI</span><strong class="text-danger">&le; 0.05 mg/L</strong>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="small text-muted mt-2">
+                                <em>Estos metales no tienen umbral seguro - cualquier presencia detectable es preocupante.</em>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card p-4 h-100 shadow-sm bg-white border-0">
+            <h4 class="mb-3 text-secondary">Ultimo Reporte</h4>
+            {% if ultimo %}
+                <div class="p-4 rounded-3 bg-light">
+                    <h5 class="fw-bold">{{ ultimo.ubicacion.nombre|upper }}</h5>
+                    <p class="small text-muted mb-2">{{ ultimo.ubicacion.region }} - {{ ultimo.fuente.get_tipo_display }}</p>
+                    <hr>
+                    {% for m in ultimo.mediciones.all %}
+                        <div class="d-flex justify-content-between {% if m.fuera_de_rango %}text-danger fw-bold{% endif %}">
+                            <span>{{ m.parametro.nombre }}</span>
+                            <span>{{ m.valor }} {{ m.parametro.unidad }}</span>
+                        </div>
+                    {% empty %}
+                        <p class="text-muted small mb-0">Sin mediciones registradas</p>
+                    {% endfor %}
+                    <hr>
+                    <p class="small text-muted mb-0">{{ ultimo.fecha_reporte|date:"d/m/Y H:i" }}</p>
+                </div>
+            {% else %}
+                <div class="text-center py-5">
+                    <p class="text-muted">No hay reportes aun.</p>
+                    <a href="{% url 'agregar' %}" class="btn btn-outline-primary btn-sm">Agregar primero</a>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+{{ puntos_mapa|json_script:"puntos-data" }}
+
+<script>
+(function() {
+    const puntos = JSON.parse(document.getElementById('puntos-data').textContent);
+
+    const limitesChile = L.latLngBounds(
+        L.latLng(-56.0, -76.0),  // sur-oeste (Cabo de Hornos)
+        L.latLng(-17.5, -66.5)   // nor-este (frontera Peru/Bolivia)
+    );
+
+    const mapa = L.map('mapa', {
+        center: [-35.5, -71.5],
+        zoom: 4,
+        minZoom: 4,
+        maxBounds: limitesChile,
+        maxBoundsViscosity: 1.0,
+    });
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap',
+        maxZoom: 18,
+        bounds: limitesChile,
+    }).addTo(mapa);
+
+    // Mascara: muestra solo Chile, el resto queda con velo blanco
+    fetch('https://raw.githubusercontent.com/johan/world.geo.json/master/countries/CHL.geo.json')
+        .then(r => r.json())
+        .then(geo => {
+            const geom = geo.geometry || (geo.features && geo.features[0].geometry);
+            if (!geom) return;
+
+            let chileRings = [];
+            if (geom.type === 'Polygon') {
+                chileRings = geom.coordinates;
+            } else if (geom.type === 'MultiPolygon') {
+                geom.coordinates.forEach(poly => chileRings.push(poly[0]));
+            }
+            // Convertir [lng,lat] -> [lat,lng]
+            const chileLatLng = chileRings.map(ring => ring.map(c => [c[1], c[0]]));
+
+            // Borde de Chile
+            L.polygon(chileLatLng, {
+                color: '#0077b6',
+                weight: 1.5,
+                fill: false,
+            }).addTo(mapa);
+
+            // Mundo entero como outer ring + Chile como huecos -> tapa todo lo demas
+            const worldOuter = [[85, -180], [85, 180], [-85, 180], [-85, -180]];
+            L.polygon([worldOuter, ...chileLatLng], {
+                stroke: false,
+                fillColor: '#f8f9fa',
+                fillOpacity: 0.92,
+            }).addTo(mapa);
+        })
+        .catch(e => console.warn('No se pudo cargar mascara de Chile', e));
+
+    function iconoColor(color) {
+        return L.divIcon({
+            className: 'marcador-custom',
+            html: `<div style="background:${color};width:20px;height:20px;border-radius:50%;border:3px solid white;box-shadow:0 0 4px rgba(0,0,0,0.5);"></div>`,
+            iconSize: [20, 20],
+            iconAnchor: [10, 10],
+        });
+    }
+
+    async function cargarLluvia(lat, lon, contenedor) {
+        try {
+            const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&past_days=7&daily=precipitation_sum&timezone=auto`;
+            const r = await fetch(url);
+            const data = await r.json();
+            const dias = data.daily.time;
+            const lluvias = data.daily.precipitation_sum;
+            const ahora = new Date().toISOString().slice(0, 10);
+            let total7 = 0;
+            for (let i = 0; i < dias.length; i++) {
+                if (dias[i] <= ahora) total7 += lluvias[i];
+            }
+            const estado = total7 < 1 ? '<span style="color:#dc3545">Sequia (sin lluvia)</span>'
+                         : total7 < 10 ? '<span style="color:#fd7e14">Lluvia escasa</span>'
+                         : '<span style="color:#198754">Lluvia normal</span>';
+            contenedor.innerHTML = `
+                <hr class="my-2">
+                <strong>Lluvia ultimos 7 dias:</strong> ${total7.toFixed(1)} mm<br>
+                <small>${estado} (Open-Meteo)</small>
+            `;
+        } catch (e) {
+            contenedor.innerHTML = '<hr class="my-2"><small class="text-muted">No se pudo cargar el clima</small>';
+        }
+    }
+
+    puntos.forEach(p => {
+        const m = L.marker([p.lat, p.lon], { icon: iconoColor(p.color) }).addTo(mapa);
+
+        let medicionesHtml = '';
+        p.mediciones.forEach(med => {
+            const cls = med.fuera_rango ? 'style="color:#dc3545;font-weight:bold;"' : '';
+            medicionesHtml += `<div ${cls}>${med.parametro}: ${med.valor} ${med.unidad || ''}</div>`;
+        });
+
+        const popupId = `clima-${p.id}`;
+        const html = `
+            <div style="min-width:220px;">
+                <strong>${p.nombre}</strong><br>
+                <small class="text-muted">${p.region} - ${p.fuente}</small>
+                <hr class="my-2">
+                <div><small><strong>Ultimo reporte:</strong> ${p.fecha}</small></div>
+                <div class="mt-1">${medicionesHtml}</div>
+                ${p.alertas > 0 ? `<div class="text-danger small mt-1"><strong>${p.alertas} alerta(s) activa(s)</strong></div>` : ''}
+                <div id="${popupId}"><small class="text-muted"><em>Cargando clima...</em></small></div>
+            </div>
+        `;
+        m.bindPopup(html);
+        m.on('popupopen', () => {
+            const cont = document.getElementById(popupId);
+            if (cont && !cont.dataset.cargado) {
+                cont.dataset.cargado = '1';
+                cargarLluvia(p.lat, p.lon, cont);
+            }
+        });
+    });
+
+    if (puntos.length > 0) {
+        const grupo = L.featureGroup(puntos.map(p => L.marker([p.lat, p.lon])));
+        mapa.fitBounds(grupo.getBounds().pad(0.3));
+    }
+})();
+</script>
+{% endblock %}

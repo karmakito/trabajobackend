@@ -1,0 +1,78 @@
+{% extends 'monitoreo/base.html' %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-9">
+        <div class="card shadow border-0">
+            <div class="card-header bg-primary text-white py-3">
+                <h4 class="mb-0">Nuevo Reporte Hidrico</h4>
+            </div>
+            <div class="card-body p-4">
+                <form method="POST">
+                    {% csrf_token %}
+
+                    <h5 class="mb-3 text-primary">Datos del reporte</h5>
+
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold">Ubicacion</label>
+                            {{ form.ubicacion }}
+                            {% if form.ubicacion.errors %}<div class="text-danger small">{{ form.ubicacion.errors|join:" " }}</div>{% endif %}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold">Tipo de fuente</label>
+                            {{ form.fuente }}
+                            {% if form.fuente.errors %}<div class="text-danger small">{{ form.fuente.errors|join:" " }}</div>{% endif %}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold">Fecha del reporte</label>
+                            {{ form.fecha_reporte }}
+                            {% if form.fecha_reporte.errors %}<div class="text-danger small">{{ form.fecha_reporte.errors|join:" " }}</div>{% endif %}
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label fw-bold">Descripcion</label>
+                            {{ form.descripcion }}
+                        </div>
+                    </div>
+
+                    <hr class="my-4">
+                    <h5 class="mb-3 text-primary">Mediciones</h5>
+                    <p class="text-muted small">Agrega los parametros medidos (ej: pH 7.2, metales 0.05).</p>
+
+                    {{ formset.management_form }}
+
+                    <div class="table-responsive">
+                        <table class="table align-middle">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Parametro</th>
+                                    <th style="width: 150px;">Valor</th>
+                                    <th>Observacion</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for f in formset %}
+                                <tr>
+                                    <td>{{ f.parametro }}{% for h in f.hidden_fields %}{{ h }}{% endfor %}</td>
+                                    <td>{{ f.valor }}</td>
+                                    <td>{{ f.observacion }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    {% if formset.non_form_errors %}
+                        <div class="alert alert-danger">{{ formset.non_form_errors }}</div>
+                    {% endif %}
+
+                    <div class="d-grid gap-2 mt-4">
+                        <button type="submit" class="btn btn-primary btn-lg">Guardar Reporte</button>
+                        <a href="{% url 'listado' %}" class="btn btn-outline-secondary">Volver al Historial</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

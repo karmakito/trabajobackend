@@ -1,0 +1,146 @@
+from decimal import Decimal
+
+from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib.auth import login
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth.forms import UserCreationForm
+from django.db import transaction
+from django.db.models import Avg, Count
+from django.utils import timezone
+
+from .models import Reporte, Medicion, Parametro, Alerta, Ubicacion
+from .forms import ReporteForm, MedicionFormSet
+
+
+def registro(request):
+    if request.method == 'POST':
+        form = UserCreationForm(request.POST)
+        if form.is_valid():
+            user = form.save()
+            login(request, user)
+            return redirect('agregar')
+    else:
+        form = UserCreationForm()
+    return render(request, 'registration/registro.html', {'form': form})
+
+
+def inicio(request):
+    ultimo = Reporte.objects.select_related('ubicacion', 'fuente').first()
+    total_reportes = Reporte.objects.count()
+    total_alertas = Alerta.objects.count()
+
+    # Datos para el mapa: una entrada por ubicacion con reportes
+    puntos_mapa = []
+    ubicaciones = (
+        Ubicacion.objects
+        .filter(reportes__isnull=False, latitud__isnull=False, longitud__isnull=False)
+        .distinct()
+    )
+    for ubic in ubicaciones:
+        ultimo_rep = (
+            Reporte.objects
+            .filter(ubicacion=ubic)
+            .prefetch_related('mediciones__parametro', 'alertas')
+            .first()
+        )
+        if not ultimo_rep:
+            continue
+        niveles_alerta = list(ultimo_rep.alertas.values_list('nivel', flat=True))
+        if 'critico' in niveles_alerta:
+            color = 'red'
+        elif 'alto' in niveles_alerta or 'medio' in niveles_alerta:
+            color = 'orange'
+        else:
+            color = 'green'
+
+        puntos_mapa.append({
+            'id': ubic.id,
+            'nombre': ubic.nombre,
+            'region': ubic.region,
+            'lat': float(ubic.latitud),
+            'lon': float(ubic.longitud),
+            'color': color,
+            'fecha': ultimo_rep.fecha_reporte.strftime('%d/%m/%Y %H:%M'),
+            'fuente': ultimo_rep.fuente.get_tipo_display(),
+            'mediciones': [
+                {
+                    'parametro': m.parametro.nombre,
+                    'valor': float(m.valor),
+                    'unidad': m.parametro.unidad,
+                    'fuera_rango': m.fuera_de_rango,
+                }
+                for m in ultimo_rep.mediciones.all()
+            ],
+            'alertas': len(niveles_alerta),
+        })
+
+    contexto = {
+        'mensaje': "AquaCheck: Monitoreo Hidrico Nacional",
+        'ultimo': ultimo,
+        'total_reportes': total_reportes,
+        'total_alertas': total_alertas,
+        'puntos_mapa': puntos_mapa,
+    }
+    return render(request, 'monitoreo/index.html', contexto)
+
+
+def listado(request):
+    reportes = (
+        Reporte.objects
+        .select_related('ubicacion', 'fuente', 'usuario')
+        .prefetch_related('mediciones__parametro')
+    )
+
+    total = reportes.count()
+    total_alertas = Alerta.objects.count()
+
+    promedio_ph = (
+        Medicion.objects
+        .filter(parametro__nombre__iexact='pH')
+        .aggregate(p=Avg('valor'))['p']
+    )
+    promedio_ph = round(promedio_ph, 2) if promedio_ph is not None else None
+    alerta_global = bool(promedio_ph and (promedio_ph < 6.5 or promedio_ph > 8.5))
+
+    contexto = {
+        'reportes': reportes,
+        'total': total,
+        'total_alertas': total_alertas,
+        'promedio_ph': promedio_ph,
+        'alerta': alerta_global,
+    }
+    return render(request, 'monitoreo/listado.html', contexto)
+
+
+@login_required
+def agregar_dato(request):
+    if request.method == 'POST':
+        form = ReporteForm(request.POST)
+        formset = MedicionFormSet(request.POST)
+
+        if form.is_valid() and formset.is_valid():
+            with transaction.atomic():
+                reporte = form.save(commit=False)
+                reporte.usuario = request.user
+                reporte.save()
+
+                formset.instance = reporte
+                mediciones = formset.save()
+
+                for m in mediciones:
+                    if m.parametro.limite_permitido is not None and m.valor > m.parametro.limite_permitido:
+                        nivel = 'critico' if m.valor > m.parametro.limite_permitido * Decimal('1.5') else 'alto'
+                        Alerta.objects.create(
+                            reporte=reporte,
+                            parametro=m.parametro,
+                            valor_detectado=m.valor,
+                            limite=m.parametro.limite_permitido,
+                            nivel=nivel,
+                        )
+
+            return redirect('listado')
+    else:
+        form = ReporteForm(initial={'fecha_reporte': timezone.now().strftime('%Y-%m-%dT%H:%M')})
+        formset = MedicionFormSet()
+
+    return render(request, 'monitoreo/agregar.html', {'form': form, 'formset': formset})
