@@ -7,9 +7,11 @@ from django.contrib.auth.forms import UserCreationForm
 from django.db import transaction
 from django.db.models import Avg, Count
 from django.utils import timezone
+from django.views.decorators.http import require_POST
 
 from .models import Reporte, Medicion, Parametro, Alerta, Ubicacion
 from .forms import ReporteForm, MedicionFormSet
+from .permisos import rol_requerido
 
 
 def registro(request):
@@ -144,3 +146,22 @@ def agregar_dato(request):
         formset = MedicionFormSet()
 
     return render(request, 'monitoreo/agregar.html', {'form': form, 'formset': formset})
+
+
+@require_POST
+@rol_requerido('inspector', 'admin')
+def cambiar_estado(request, reporte_id):
+    reporte = get_object_or_404(Reporte, pk=reporte_id)
+    nuevo = request.POST.get('estado')
+    if nuevo in dict(Reporte.ESTADOS):
+        reporte.estado = nuevo
+        reporte.save(update_fields=['estado'])
+    return redirect('listado')
+
+
+@require_POST
+@rol_requerido('admin')
+def eliminar_reporte(request, reporte_id):
+    reporte = get_object_or_404(Reporte, pk=reporte_id)
+    reporte.delete()
+    return redirect('listado')

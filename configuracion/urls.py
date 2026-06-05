@@ -9,4 +9,6 @@ urlpatterns = [
     path('', views.inicio, name='inicio'),
     path('historial/', views.listado, name='listado'),
     path('agregar/', views.agregar_dato, name='agregar'),
+    path('reporte/<int:reporte_id>/estado/', views.cambiar_estado, name='cambiar_estado'),
+    path('reporte/<int:reporte_id>/eliminar/', views.eliminar_reporte, name='eliminar_reporte'),
 ]
