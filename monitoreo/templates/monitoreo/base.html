@@ -1,49 +1,262 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" data-bs-theme="light">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AquaCheck | ODS 6</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <title>{% block title %}AquaCheck | Monitoreo Hídrico Nacional{% endblock %}</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@600;700;800&display=swap" rel="stylesheet">
+
     <style>
-        :root { --primary-blue: #0077b6; --soft-bg: #f8f9fa; }
-        body { background-color: var(--soft-bg); font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
-        .navbar { background-color: var(--primary-blue) !important; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
-        .card { border: none; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); }
-        .alert-potable { border-left: 5px solid #198754; }
-        .alert-riesgo { border-left: 5px solid #dc3545; }
+        :root {
+            /* Paleta agua */
+            --aqua-950: #03045e;
+            --aqua-900: #023e8a;
+            --aqua-700: #0077b6;
+            --aqua-500: #00b4d8;
+            --aqua-400: #48cae4;
+            --aqua-300: #90e0ef;
+            --aqua-100: #caf0f8;
+
+            /* Semánticos */
+            --primary: var(--aqua-700);
+            --primary-strong: var(--aqua-900);
+            --danger: #e5384a;
+            --warning: #f7941d;
+            --success: #14b8a6;
+
+            /* Texto */
+            --text-strong: #0b1f33;
+            --text: #1f3a52;
+            --text-muted: #5b7186;
+
+            /* Superficies glass */
+            --glass-bg: rgba(255, 255, 255, 0.62);
+            --glass-bg-strong: rgba(255, 255, 255, 0.82);
+            --glass-border: rgba(255, 255, 255, 0.55);
+            --glass-blur: 18px;
+
+            /* Gradientes */
+            --grad-water: linear-gradient(135deg, #0077b6 0%, #00b4d8 55%, #48cae4 100%);
+            --grad-deep: linear-gradient(135deg, #023e8a 0%, #0077b6 100%);
+
+            /* Sombras */
+            --shadow-sm: 0 2px 8px rgba(2, 62, 138, 0.06);
+            --shadow-md: 0 10px 30px rgba(2, 62, 138, 0.12);
+            --shadow-lg: 0 20px 50px rgba(2, 62, 138, 0.18);
+
+            --radius: 18px;
+            --radius-sm: 12px;
+            --ease: cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            font-family: 'Inter', system-ui, sans-serif;
+            color: var(--text);
+            min-height: 100dvh;
+            margin: 0;
+            background: #eaf6fb;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        /* Fondo: malla de gradientes agua que da profundidad al glass */
+        body::before {
+            content: "";
+            position: fixed;
+            inset: 0;
+            z-index: -2;
+            background:
+                radial-gradient(60% 50% at 12% 8%, rgba(0, 180, 216, 0.40), transparent 60%),
+                radial-gradient(55% 45% at 88% 0%, rgba(72, 202, 228, 0.35), transparent 55%),
+                radial-gradient(70% 60% at 95% 95%, rgba(2, 62, 138, 0.22), transparent 60%),
+                radial-gradient(50% 50% at 0% 100%, rgba(144, 224, 239, 0.40), transparent 60%),
+                linear-gradient(180deg, #eaf6fb 0%, #d7eef7 100%);
+        }
+        /* Burbuja decorativa lenta */
+        body::after {
+            content: "";
+            position: fixed;
+            width: 520px; height: 520px;
+            top: -180px; right: -120px;
+            z-index: -1;
+            background: var(--grad-water);
+            filter: blur(90px);
+            opacity: 0.35;
+            border-radius: 50%;
+            animation: float 18s var(--ease) infinite alternate;
+        }
+        @keyframes float {
+            from { transform: translate(0, 0) scale(1); }
+            to   { transform: translate(-60px, 50px) scale(1.15); }
+        }
+
+        h1, h2, h3, h4, h5, .font-display {
+            font-family: 'Sora', 'Inter', sans-serif;
+            color: var(--text-strong);
+            letter-spacing: -0.01em;
+        }
+
+        a { color: var(--aqua-700); text-decoration: none; }
+        a:hover { color: var(--aqua-900); }
+
+        /* ---------- Glass card ---------- */
+        .glass {
+            background: var(--glass-bg);
+            backdrop-filter: blur(var(--glass-blur));
+            -webkit-backdrop-filter: blur(var(--glass-blur));
+            border: 1px solid var(--glass-border);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow-md);
+        }
+        .glass-strong {
+            background: var(--glass-bg-strong);
+            backdrop-filter: blur(var(--glass-blur));
+            -webkit-backdrop-filter: blur(var(--glass-blur));
+            border: 1px solid var(--glass-border);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow-md);
+        }
+        .card-hover { transition: transform 0.25s var(--ease), box-shadow 0.25s var(--ease); }
+        .card-hover:hover { transform: translateY(-4px); box-shadow: var(--shadow-lg); }
+
+        /* ---------- Navbar ---------- */
+        .navbar-glass {
+            position: sticky; top: 0; z-index: 1030;
+            background: rgba(255, 255, 255, 0.70);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.6);
+            box-shadow: var(--shadow-sm);
+        }
+        .brand-mark {
+            width: 40px; height: 40px; border-radius: 12px;
+            background: var(--grad-water);
+            display: grid; place-items: center;
+            box-shadow: 0 6px 16px rgba(0, 119, 182, 0.45);
+            flex: 0 0 auto;
+        }
+        .nav-pill {
+            color: var(--text); font-weight: 500;
+            padding: 0.45rem 0.9rem; border-radius: 999px;
+            transition: background 0.2s var(--ease), color 0.2s var(--ease);
+        }
+        .nav-pill:hover { background: rgba(0, 180, 216, 0.12); color: var(--aqua-900); }
+        .nav-pill.active { background: var(--aqua-700); color: #fff; }
+
+        /* ---------- Botones ---------- */
+        .btn-aqua {
+            background: var(--grad-water);
+            color: #fff; border: none; font-weight: 600;
+            border-radius: 999px; padding: 0.6rem 1.4rem;
+            box-shadow: 0 8px 20px rgba(0, 119, 182, 0.35);
+            transition: transform 0.18s var(--ease), box-shadow 0.18s var(--ease), filter 0.18s var(--ease);
+        }
+        .btn-aqua:hover { transform: translateY(-2px); box-shadow: 0 12px 26px rgba(0, 119, 182, 0.45); color: #fff; filter: brightness(1.05); }
+        .btn-aqua:active { transform: translateY(0) scale(0.98); }
+        .btn-ghost {
+            background: rgba(255, 255, 255, 0.55);
+            border: 1px solid var(--glass-border);
+            color: var(--text-strong); font-weight: 600;
+            border-radius: 999px; padding: 0.55rem 1.3rem;
+            transition: all 0.18s var(--ease);
+        }
+        .btn-ghost:hover { background: #fff; transform: translateY(-2px); color: var(--aqua-900); }
+
+        /* ---------- Pills / badges ---------- */
+        .pill { border-radius: 999px; padding: 0.3rem 0.7rem; font-size: 0.78rem; font-weight: 600; display: inline-flex; align-items: center; gap: 0.3rem; }
+        .pill-ok    { background: rgba(20, 184, 166, 0.14); color: #0f766e; }
+        .pill-warn  { background: rgba(247, 148, 29, 0.16); color: #b45309; }
+        .pill-danger{ background: rgba(229, 56, 74, 0.14); color: #b91c2c; }
+        .pill-info  { background: rgba(0, 180, 216, 0.14); color: #036c8c; }
+
+        .dot { width: 11px; height: 11px; border-radius: 50%; display: inline-block; box-shadow: 0 0 0 3px rgba(255,255,255,0.85); }
+
+        /* ---------- Formularios ---------- */
+        .form-control, .form-select {
+            border-radius: var(--radius-sm);
+            border: 1px solid rgba(2, 62, 138, 0.15);
+            background: rgba(255, 255, 255, 0.85);
+            padding: 0.6rem 0.85rem;
+            transition: border-color 0.18s var(--ease), box-shadow 0.18s var(--ease);
+        }
+        .form-control:focus, .form-select:focus {
+            border-color: var(--aqua-500);
+            box-shadow: 0 0 0 4px rgba(0, 180, 216, 0.18);
+            background: #fff;
+        }
+        .form-label { font-weight: 600; color: var(--text-strong); margin-bottom: 0.35rem; }
+
+        /* Accesibilidad: foco visible para teclado */
+        a:focus-visible, button:focus-visible, .nav-pill:focus-visible {
+            outline: 3px solid var(--aqua-500); outline-offset: 2px;
+        }
+
+        .section-eyebrow {
+            text-transform: uppercase; letter-spacing: 0.12em;
+            font-size: 0.72rem; font-weight: 700; color: var(--aqua-700);
+        }
+        .num-tabular { font-variant-numeric: tabular-nums; }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, body::after { animation: none !important; transition: none !important; }
+        }
     </style>
+    {% block extra_head %}{% endblock %}
 </head>
 <body>
-    <nav class="navbar navbar-expand-lg navbar-dark mb-4">
-        <div class="container">
-            <a class="navbar-brand fw-bold d-flex flex-column lh-1 py-1" href="{% url 'inicio' %}">
-                <span>AquaCheck Chile</span>
-                <small class="fw-normal" style="font-size: 0.7rem; opacity: 0.85;">Plataforma ciudadana de monitoreo del agua</small>
-            </a>
-            <div class="navbar-nav ms-auto align-items-lg-center">
-                <a class="nav-link" href="{% url 'inicio' %}">Inicio</a>
-                <a class="nav-link" href="{% url 'listado' %}">Historial</a>
-                <a class="btn btn-light btn-sm ms-lg-3" href="{% url 'agregar' %}">+ Nuevo Registro</a>
-                {% if user.is_authenticated %}
-                    <span class="navbar-text text-white ms-lg-3">Hola, {{ user.username }}</span>
-                    <form method="post" action="{% url 'logout' %}" class="d-inline ms-lg-2 m-0">
-                        {% csrf_token %}
-                        <button type="submit" class="btn btn-outline-light btn-sm">Salir</button>
-                    </form>
-                {% else %}
-                    <a class="btn btn-outline-light btn-sm ms-lg-3" href="{% url 'login' %}">Entrar</a>
-                {% endif %}
+    <nav class="navbar-glass">
+        <div class="container py-2">
+            <div class="d-flex align-items-center justify-content-between gap-3 flex-wrap">
+                <a class="d-flex align-items-center gap-2 text-decoration-none" href="{% url 'inicio' %}">
+                    <span class="brand-mark">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                            <path d="M12 2.5c3.6 4 6.5 7.2 6.5 11a6.5 6.5 0 1 1-13 0c0-3.8 2.9-7 6.5-11Z" fill="#fff" fill-opacity="0.95"/>
+                            <path d="M9 14.5c.4 1.4 1.6 2.4 3 2.5" stroke="#0077b6" stroke-width="1.6" stroke-linecap="round"/>
+                        </svg>
+                    </span>
+                    <span class="d-flex flex-column lh-1">
+                        <span class="font-display fw-bold" style="font-size:1.15rem; color:var(--text-strong);">AquaCheck</span>
+                        <small style="font-size:0.68rem; color:var(--text-muted);">Monitoreo hídrico nacional</small>
+                    </span>
+                </a>
+
+                <div class="d-flex align-items-center gap-1 flex-wrap">
+                    <a class="nav-pill {% if request.resolver_match.url_name == 'inicio' %}active{% endif %}" href="{% url 'inicio' %}">Inicio</a>
+                    <a class="nav-pill {% if request.resolver_match.url_name == 'listado' %}active{% endif %}" href="{% url 'listado' %}">Historial</a>
+                    <a class="btn-aqua ms-1" href="{% url 'agregar' %}">+ Nuevo registro</a>
+
+                    {% if user.is_authenticated %}
+                        <span class="ms-2 d-none d-sm-inline" style="color:var(--text-muted); font-size:0.85rem;">Hola, <strong style="color:var(--text-strong);">{{ user.username }}</strong></span>
+                        {% if rol_actual %}<span class="pill pill-info text-capitalize">{{ rol_actual }}</span>{% endif %}
+                        <form method="post" action="{% url 'logout' %}" class="m-0 ms-1">
+                            {% csrf_token %}
+                            <button type="submit" class="btn-ghost">Salir</button>
+                        </form>
+                    {% else %}
+                        <a class="btn-ghost ms-1" href="{% url 'login' %}">Entrar</a>
+                    {% endif %}
+                </div>
             </div>
         </div>
     </nav>
 
-    <div class="container">
+    <main class="container py-4 py-lg-5">
         {% block content %}{% endblock %}
-    </div>
+    </main>
 
-    <footer class="text-center py-4 mt-5 text-muted">
-        <small></small>
+    <footer class="container">
+        <div class="glass d-flex flex-wrap align-items-center justify-content-between gap-2 px-4 py-3 mb-4 mt-2">
+            <small style="color:var(--text-muted);">AquaCheck · Plataforma ciudadana de monitoreo del agua — ODS 6</small>
+            <small style="color:var(--text-muted);">Normas de referencia: NCh 409 / OMS</small>
+        </div>
     </footer>
+
+    {% block scripts %}{% endblock %}
 </body>
 </html>

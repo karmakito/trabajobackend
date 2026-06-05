@@ -1,195 +1,189 @@
 {% extends 'monitoreo/base.html' %}
 
-{% block content %}
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+{% block title %}AquaCheck | Inicio{% endblock %}
 
+{% block extra_head %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+    .hero {
+        position: relative; overflow: hidden;
+        border-radius: 26px;
+        background: var(--grad-deep);
+        color: #fff;
+        padding: 2.6rem 2rem;
+        box-shadow: var(--shadow-lg);
+    }
+    .hero::after {
+        content: ""; position: absolute; inset: 0; z-index: 0;
+        background:
+            radial-gradient(50% 80% at 90% 10%, rgba(72,202,228,0.55), transparent 60%),
+            radial-gradient(40% 70% at 10% 100%, rgba(144,224,239,0.35), transparent 60%);
+    }
+    .hero > * { position: relative; z-index: 1; }
+    .kpi {
+        background: rgba(255,255,255,0.14);
+        border: 1px solid rgba(255,255,255,0.22);
+        border-radius: var(--radius);
+        padding: 1rem 1.2rem;
+        backdrop-filter: blur(6px);
+    }
+    .kpi h3 { color: #fff; font-size: 2rem; margin: 0; }
+    #mapa { height: 420px; border-radius: var(--radius); }
+    .leaflet-container { font-family: 'Inter', sans-serif; border-radius: var(--radius); }
+    .limit-row { display: flex; justify-content: space-between; padding: 0.4rem 0; border-bottom: 1px dashed rgba(2,62,138,0.12); }
+    .limit-row:last-child { border-bottom: none; }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<!-- HERO -->
+<section class="hero mb-4">
+    <div class="row align-items-center g-4">
+        <div class="col-lg-7">
+            <span class="section-eyebrow" style="color:var(--aqua-300);">ODS 6 · Agua limpia y saneamiento</span>
+            <h1 class="mt-2 mb-3" style="color:#fff; font-size:clamp(1.8rem,4vw,2.6rem); line-height:1.1;">
+                {{ mensaje }}
+            </h1>
+            <p class="mb-4" style="color:rgba(255,255,255,0.85); max-width:46ch;">
+                Reportes ciudadanos de calidad del agua en todo Chile, con alertas automáticas
+                según la norma NCh 409 / OMS y clima reciente de cada punto.
+            </p>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="{% url 'agregar' %}" class="btn-aqua" style="background:#fff; color:var(--aqua-900); box-shadow:0 8px 22px rgba(0,0,0,0.2);">+ Registrar medición</a>
+                <a href="{% url 'listado' %}" class="btn-ghost" style="background:rgba(255,255,255,0.16); border-color:rgba(255,255,255,0.3); color:#fff;">Ver historial</a>
+            </div>
+        </div>
+        <div class="col-lg-5">
+            <div class="row g-3">
+                <div class="col-6">
+                    <div class="kpi">
+                        <h3 class="num-tabular">{{ total_reportes }}</h3>
+                        <p class="mb-0 small" style="color:rgba(255,255,255,0.8);">Reportes en sistema</p>
+                    </div>
+                </div>
+                <div class="col-6">
+                    <div class="kpi">
+                        <h3 class="num-tabular" style="color:var(--aqua-300);">{{ total_alertas }}</h3>
+                        <p class="mb-0 small" style="color:rgba(255,255,255,0.8);">Alertas activas</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- MAPA + SIMBOLOGÍA -->
 <div class="row g-4 mb-4">
-    <div class="col-md-7">
-        <div class="card shadow-sm border-0 h-100">
-            <div class="card-header bg-white py-3">
-                <h4 class="mb-0 text-primary">Mapa Hidrico Nacional</h4>
+    <div class="col-lg-8">
+        <div class="glass card-hover h-100 overflow-hidden">
+            <div class="d-flex justify-content-between align-items-center px-4 pt-4 pb-3">
+                <div>
+                    <span class="section-eyebrow">Mapa hídrico nacional</span>
+                    <h4 class="mb-0 mt-1">Estado por ubicación</h4>
+                </div>
+                <span class="pill pill-info">En vivo · Open-Meteo</span>
             </div>
-            <div class="card-body p-0">
-                <div id="mapa" style="height: 380px;"></div>
-            </div>
-            <div class="card-footer bg-white small text-muted">
-                Datos meteorologicos en vivo: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo API</a>
+            <div class="px-3 pb-3">
+                <div id="mapa"></div>
             </div>
         </div>
     </div>
 
-    <div class="col-md-5">
-        <div class="card shadow-sm border-0 h-100">
-            <div class="card-header bg-white py-3">
-                <h4 class="mb-0 text-primary">Simbologia</h4>
+    <div class="col-lg-4">
+        <div class="glass card-hover h-100 p-4">
+            <span class="section-eyebrow">Simbología</span>
+            <h5 class="mb-3 mt-1">Estado del punto</h5>
+
+            <div class="d-flex align-items-start gap-3 mb-3">
+                <span class="dot" style="background:#14b8a6;"></span>
+                <div><strong>Sin alertas</strong><br><small style="color:var(--text-muted);">Mediciones dentro de norma</small></div>
             </div>
-            <div class="card-body">
-                <h6 class="text-secondary fw-bold mb-2">Estado del punto</h6>
-                <table class="table table-sm align-middle mb-3">
-                    <tbody>
-                        <tr>
-                            <td style="width:40px;"><span style="display:inline-block;width:18px;height:18px;border-radius:50%;background:green;border:2px solid white;box-shadow:0 0 3px rgba(0,0,0,0.3);"></span></td>
-                            <td><strong>Sin alertas</strong><br><small class="text-muted">Mediciones dentro de norma</small></td>
-                        </tr>
-                        <tr>
-                            <td><span style="display:inline-block;width:18px;height:18px;border-radius:50%;background:orange;border:2px solid white;box-shadow:0 0 3px rgba(0,0,0,0.3);"></span></td>
-                            <td><strong>Alerta alta</strong><br><small class="text-muted">Algun parametro fuera de limite</small></td>
-                        </tr>
-                        <tr>
-                            <td><span style="display:inline-block;width:18px;height:18px;border-radius:50%;background:red;border:2px solid white;box-shadow:0 0 3px rgba(0,0,0,0.3);"></span></td>
-                            <td><strong>Critico</strong><br><small class="text-muted">Valor supera 50% del limite</small></td>
-                        </tr>
-                    </tbody>
-                </table>
+            <div class="d-flex align-items-start gap-3 mb-3">
+                <span class="dot" style="background:#f7941d;"></span>
+                <div><strong>Alerta alta</strong><br><small style="color:var(--text-muted);">Algún parámetro fuera de límite</small></div>
+            </div>
+            <div class="d-flex align-items-start gap-3 mb-4">
+                <span class="dot" style="background:#e5384a;"></span>
+                <div><strong>Crítico</strong><br><small style="color:var(--text-muted);">Valor supera 50% del límite</small></div>
+            </div>
 
-                <h6 class="text-secondary fw-bold mb-2">Indicadores en popup</h6>
-                <table class="table table-sm align-middle mb-3">
-                    <tbody>
-                        <tr>
-                            <td><span class="text-danger fw-bold">7.5 mg/L</span></td>
-                            <td><small>Medicion fuera de norma</small></td>
-                        </tr>
-                        <tr>
-                            <td><span style="color:#dc3545">Sequia</span></td>
-                            <td><small>&lt; 1 mm de lluvia en 7 dias</small></td>
-                        </tr>
-                        <tr>
-                            <td><span style="color:#fd7e14">Escasa</span></td>
-                            <td><small>1-10 mm en 7 dias</small></td>
-                        </tr>
-                        <tr>
-                            <td><span style="color:#198754">Normal</span></td>
-                            <td><small>&gt; 10 mm en 7 dias</small></td>
-                        </tr>
-                    </tbody>
-                </table>
-
-                <div class="alert alert-light border small mb-0">
-                    <strong>Tip:</strong> haz clic en cualquier punto del mapa para ver las mediciones del ultimo reporte y el clima reciente de la zona.
-                </div>
+            <div class="glass-strong p-3" style="box-shadow:none;">
+                <small style="color:var(--text-muted);">
+                    <strong style="color:var(--text-strong);">Tip:</strong> haz clic en cualquier punto del mapa para ver las mediciones del último reporte y el clima reciente de la zona.
+                </small>
             </div>
         </div>
     </div>
 </div>
 
+<!-- LÍMITES + ÚLTIMO REPORTE -->
 <div class="row g-4">
-    <div class="col-md-8">
-        <div class="card p-4 h-100 shadow-sm">
-            <h2 class="text-primary mb-4">{{ mensaje }}</h2>
-            <div class="row text-center mb-4">
-                <div class="col-6">
-                    <h3 class="fw-bold text-primary">{{ total_reportes }}</h3>
-                    <p class="text-muted small mb-0">Reportes en sistema</p>
-                </div>
-                <div class="col-6">
-                    <h3 class="fw-bold text-danger">{{ total_alertas }}</h3>
-                    <p class="text-muted small mb-0">Alertas activas</p>
-                </div>
-            </div>
-
-            <h4 class="mt-4 h5 d-flex align-items-center">
-                <span class="me-2"></span> Limites Permitidos (Norma chilena NCh 409 / OMS)
-            </h4>
-            <p class="small text-muted mb-3">Concentracion maxima permitida en agua potable. Valores en mg/L (excepto pH y Turbidez).</p>
+    <div class="col-lg-8">
+        <div class="glass card-hover h-100 p-4">
+            <span class="section-eyebrow">Referencia normativa</span>
+            <h4 class="mt-1 mb-1">Límites permitidos</h4>
+            <p class="small mb-4" style="color:var(--text-muted);">Concentración máxima en agua potable (NCh 409 / OMS). Valores en mg/L salvo pH y turbidez.</p>
 
             <div class="row g-3">
                 <div class="col-md-6">
-                    <div class="card border-info border-start border-4 h-100">
-                        <div class="card-body p-3">
-                            <h6 class="text-info fw-bold mb-2">Parametros Generales</h6>
-                            <table class="table table-sm mb-0">
-                                <tbody>
-                                    <tr><td>pH</td><td class="text-end fw-bold">6.5 - 8.5</td></tr>
-                                    <tr><td>Cloro libre</td><td class="text-end fw-bold">&le; 2.0 mg/L</td></tr>
-                                    <tr><td>Turbidez</td><td class="text-end fw-bold">&le; 5 NTU</td></tr>
-                                    <tr><td>Nitratos</td><td class="text-end fw-bold">&le; 50 mg/L</td></tr>
-                                </tbody>
-                            </table>
-                        </div>
+                    <div class="glass-strong p-3 h-100" style="box-shadow:none; border-left:4px solid var(--aqua-500);">
+                        <h6 class="pill pill-info mb-3">Parámetros generales</h6>
+                        <div class="limit-row"><span>pH</span><strong class="num-tabular">6.5 – 8.5</strong></div>
+                        <div class="limit-row"><span>Cloro libre</span><strong class="num-tabular">≤ 2.0 mg/L</strong></div>
+                        <div class="limit-row"><span>Turbidez</span><strong class="num-tabular">≤ 5 NTU</strong></div>
+                        <div class="limit-row"><span>Nitratos</span><strong class="num-tabular">≤ 50 mg/L</strong></div>
                     </div>
                 </div>
-
                 <div class="col-md-6">
-                    <div class="card border-warning border-start border-4 h-100">
-                        <div class="card-body p-3">
-                            <h6 class="text-warning fw-bold mb-2">Minerales (riesgo moderado)</h6>
-                            <table class="table table-sm mb-0">
-                                <tbody>
-                                    <tr><td>Magnesio</td><td class="text-end fw-bold">&le; 125 mg/L</td></tr>
-                                    <tr><td>Zinc</td><td class="text-end fw-bold">&le; 3.0 mg/L</td></tr>
-                                    <tr><td>Cobre</td><td class="text-end fw-bold">&le; 2.0 mg/L</td></tr>
-                                    <tr><td>Hierro</td><td class="text-end fw-bold">&le; 0.3 mg/L</td></tr>
-                                </tbody>
-                            </table>
-                        </div>
+                    <div class="glass-strong p-3 h-100" style="box-shadow:none; border-left:4px solid var(--warning);">
+                        <h6 class="pill pill-warn mb-3">Minerales · riesgo moderado</h6>
+                        <div class="limit-row"><span>Magnesio</span><strong class="num-tabular">≤ 125 mg/L</strong></div>
+                        <div class="limit-row"><span>Zinc</span><strong class="num-tabular">≤ 3.0 mg/L</strong></div>
+                        <div class="limit-row"><span>Cobre</span><strong class="num-tabular">≤ 2.0 mg/L</strong></div>
+                        <div class="limit-row"><span>Hierro</span><strong class="num-tabular">≤ 0.3 mg/L</strong></div>
                     </div>
                 </div>
-
                 <div class="col-12">
-                    <div class="card border-danger border-start border-4">
-                        <div class="card-body p-3">
-                            <h6 class="text-danger fw-bold mb-2">Metales pesados (riesgo alto - cancerigenos / neurotoxicos)</h6>
-                            <div class="row g-2">
-                                <div class="col-6 col-md-4">
-                                    <div class="d-flex justify-content-between border-bottom py-1">
-                                        <span>Plomo</span><strong class="text-danger">&le; 0.01 mg/L</strong>
-                                    </div>
-                                </div>
-                                <div class="col-6 col-md-4">
-                                    <div class="d-flex justify-content-between border-bottom py-1">
-                                        <span>Arsenico</span><strong class="text-danger">&le; 0.01 mg/L</strong>
-                                    </div>
-                                </div>
-                                <div class="col-6 col-md-4">
-                                    <div class="d-flex justify-content-between border-bottom py-1">
-                                        <span>Cadmio</span><strong class="text-danger">&le; 0.003 mg/L</strong>
-                                    </div>
-                                </div>
-                                <div class="col-6 col-md-4">
-                                    <div class="d-flex justify-content-between border-bottom py-1">
-                                        <span>Mercurio</span><strong class="text-danger">&le; 0.001 mg/L</strong>
-                                    </div>
-                                </div>
-                                <div class="col-6 col-md-4">
-                                    <div class="d-flex justify-content-between border-bottom py-1">
-                                        <span>Cromo VI</span><strong class="text-danger">&le; 0.05 mg/L</strong>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="small text-muted mt-2">
-                                <em>Estos metales no tienen umbral seguro - cualquier presencia detectable es preocupante.</em>
-                            </div>
+                    <div class="glass-strong p-3" style="box-shadow:none; border-left:4px solid var(--danger);">
+                        <h6 class="pill pill-danger mb-3">Metales pesados · riesgo alto (cancerígenos / neurotóxicos)</h6>
+                        <div class="row g-2">
+                            <div class="col-6 col-md-4"><div class="limit-row"><span>Plomo</span><strong class="text-danger num-tabular">≤ 0.01</strong></div></div>
+                            <div class="col-6 col-md-4"><div class="limit-row"><span>Arsénico</span><strong class="text-danger num-tabular">≤ 0.01</strong></div></div>
+                            <div class="col-6 col-md-4"><div class="limit-row"><span>Cadmio</span><strong class="text-danger num-tabular">≤ 0.003</strong></div></div>
+                            <div class="col-6 col-md-4"><div class="limit-row"><span>Mercurio</span><strong class="text-danger num-tabular">≤ 0.001</strong></div></div>
+                            <div class="col-6 col-md-4"><div class="limit-row"><span>Cromo VI</span><strong class="text-danger num-tabular">≤ 0.05</strong></div></div>
                         </div>
+                        <small class="d-block mt-2" style="color:var(--text-muted);"><em>Estos metales no tienen umbral seguro: cualquier presencia detectable es preocupante.</em></small>
                     </div>
                 </div>
             </div>
         </div>
     </div>
 
-    <div class="col-md-4">
-        <div class="card p-4 h-100 shadow-sm bg-white border-0">
-            <h4 class="mb-3 text-secondary">Ultimo Reporte</h4>
+    <div class="col-lg-4">
+        <div class="glass card-hover h-100 p-4">
+            <span class="section-eyebrow">Actividad reciente</span>
+            <h4 class="mt-1 mb-3">Último reporte</h4>
             {% if ultimo %}
-                <div class="p-4 rounded-3 bg-light">
-                    <h5 class="fw-bold">{{ ultimo.ubicacion.nombre|upper }}</h5>
-                    <p class="small text-muted mb-2">{{ ultimo.ubicacion.region }} - {{ ultimo.fuente.get_tipo_display }}</p>
-                    <hr>
+                <div class="glass-strong p-3" style="box-shadow:none;">
+                    <h5 class="fw-bold mb-1">{{ ultimo.ubicacion.nombre }}</h5>
+                    <p class="small mb-3" style="color:var(--text-muted);">{{ ultimo.ubicacion.region }} · {{ ultimo.fuente.get_tipo_display }}</p>
                     {% for m in ultimo.mediciones.all %}
-                        <div class="d-flex justify-content-between {% if m.fuera_de_rango %}text-danger fw-bold{% endif %}">
+                        <div class="d-flex justify-content-between py-1 {% if m.fuera_de_rango %}text-danger fw-bold{% endif %}">
                             <span>{{ m.parametro.nombre }}</span>
-                            <span>{{ m.valor }} {{ m.parametro.unidad }}</span>
+                            <span class="num-tabular">{{ m.valor }} {{ m.parametro.unidad }}</span>
                         </div>
                     {% empty %}
-                        <p class="text-muted small mb-0">Sin mediciones registradas</p>
+                        <p class="small mb-0" style="color:var(--text-muted);">Sin mediciones registradas</p>
                     {% endfor %}
-                    <hr>
-                    <p class="small text-muted mb-0">{{ ultimo.fecha_reporte|date:"d/m/Y H:i" }}</p>
+                    <hr class="my-2" style="opacity:0.15;">
+                    <small style="color:var(--text-muted);">{{ ultimo.fecha_reporte|date:"d/m/Y H:i" }}</small>
                 </div>
             {% else %}
                 <div class="text-center py-5">
-                    <p class="text-muted">No hay reportes aun.</p>
-                    <a href="{% url 'agregar' %}" class="btn btn-outline-primary btn-sm">Agregar primero</a>
+                    <p style="color:var(--text-muted);">No hay reportes aún.</p>
+                    <a href="{% url 'agregar' %}" class="btn-aqua">Agregar el primero</a>
                 </div>
             {% endif %}
         </div>
@@ -197,7 +191,10 @@
 </div>
 
 {{ puntos_mapa|json_script:"puntos-data" }}
+{% endblock %}
 
+{% block scripts %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 (function() {
     const puntos = JSON.parse(document.getElementById('puntos-data').textContent);
@@ -221,7 +218,7 @@
         bounds: limitesChile,
     }).addTo(mapa);
 
-    // Mascara: muestra solo Chile, el resto queda con velo blanco
+    // Mascara: muestra solo Chile, el resto queda con velo
     fetch('https://raw.githubusercontent.com/johan/world.geo.json/master/countries/CHL.geo.json')
         .then(r => r.json())
         .then(geo => {
@@ -234,22 +231,13 @@
             } else if (geom.type === 'MultiPolygon') {
                 geom.coordinates.forEach(poly => chileRings.push(poly[0]));
             }
-            // Convertir [lng,lat] -> [lat,lng]
             const chileLatLng = chileRings.map(ring => ring.map(c => [c[1], c[0]]));
 
-            // Borde de Chile
-            L.polygon(chileLatLng, {
-                color: '#0077b6',
-                weight: 1.5,
-                fill: false,
-            }).addTo(mapa);
+            L.polygon(chileLatLng, { color: '#0077b6', weight: 1.5, fill: false }).addTo(mapa);
 
-            // Mundo entero como outer ring + Chile como huecos -> tapa todo lo demas
             const worldOuter = [[85, -180], [85, 180], [-85, 180], [-85, -180]];
             L.polygon([worldOuter, ...chileLatLng], {
-                stroke: false,
-                fillColor: '#f8f9fa',
-                fillOpacity: 0.92,
+                stroke: false, fillColor: '#dceef6', fillOpacity: 0.88,
             }).addTo(mapa);
         })
         .catch(e => console.warn('No se pudo cargar mascara de Chile', e));
@@ -257,7 +245,7 @@
     function iconoColor(color) {
         return L.divIcon({
             className: 'marcador-custom',
-            html: `<div style="background:${color};width:20px;height:20px;border-radius:50%;border:3px solid white;box-shadow:0 0 4px rgba(0,0,0,0.5);"></div>`,
+            html: `<div style="background:${color};width:20px;height:20px;border-radius:50%;border:3px solid white;box-shadow:0 0 6px rgba(0,0,0,0.45);"></div>`,
             iconSize: [20, 20],
             iconAnchor: [10, 10],
         });
@@ -275,9 +263,9 @@
             for (let i = 0; i < dias.length; i++) {
                 if (dias[i] <= ahora) total7 += lluvias[i];
             }
-            const estado = total7 < 1 ? '<span style="color:#dc3545">Sequia (sin lluvia)</span>'
-                         : total7 < 10 ? '<span style="color:#fd7e14">Lluvia escasa</span>'
-                         : '<span style="color:#198754">Lluvia normal</span>';
+            const estado = total7 < 1 ? '<span style="color:#e5384a">Sequia (sin lluvia)</span>'
+                         : total7 < 10 ? '<span style="color:#f7941d">Lluvia escasa</span>'
+                         : '<span style="color:#14b8a6">Lluvia normal</span>';
             contenedor.innerHTML = `
                 <hr class="my-2">
                 <strong>Lluvia ultimos 7 dias:</strong> ${total7.toFixed(1)} mm<br>
@@ -293,20 +281,20 @@
 
         let medicionesHtml = '';
         p.mediciones.forEach(med => {
-            const cls = med.fuera_rango ? 'style="color:#dc3545;font-weight:bold;"' : '';
+            const cls = med.fuera_rango ? 'style="color:#e5384a;font-weight:bold;"' : '';
             medicionesHtml += `<div ${cls}>${med.parametro}: ${med.valor} ${med.unidad || ''}</div>`;
         });
 
         const popupId = `clima-${p.id}`;
         const html = `
-            <div style="min-width:220px;">
+            <div style="min-width:220px; font-family:'Inter',sans-serif;">
                 <strong>${p.nombre}</strong><br>
-                <small class="text-muted">${p.region} - ${p.fuente}</small>
+                <small style="color:#5b7186;">${p.region} - ${p.fuente}</small>
                 <hr class="my-2">
                 <div><small><strong>Ultimo reporte:</strong> ${p.fecha}</small></div>
                 <div class="mt-1">${medicionesHtml}</div>
-                ${p.alertas > 0 ? `<div class="text-danger small mt-1"><strong>${p.alertas} alerta(s) activa(s)</strong></div>` : ''}
-                <div id="${popupId}"><small class="text-muted"><em>Cargando clima...</em></small></div>
+                ${p.alertas > 0 ? `<div style="color:#e5384a;" class="small mt-1"><strong>${p.alertas} alerta(s) activa(s)</strong></div>` : ''}
+                <div id="${popupId}"><small style="color:#5b7186;"><em>Cargando clima...</em></small></div>
             </div>
         `;
         m.bindPopup(html);

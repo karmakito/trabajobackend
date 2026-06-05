@@ -1,78 +1,107 @@
 {% extends 'monitoreo/base.html' %}
 
+{% block title %}AquaCheck | Historial{% endblock %}
+
 {% block content %}
-<div class="card shadow-sm border-0">
-    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
-        <h2 class="h4 mb-0 text-primary fw-bold">Historial de Reportes Hidricos</h2>
-        <div class="text-end">
-            {% if promedio_ph is not None %}
-                <span class="badge bg-primary rounded-pill px-3">Promedio pH: {{ promedio_ph }}</span>
-            {% endif %}
-            <span class="badge bg-secondary rounded-pill px-3">Reportes: {{ total }}</span>
-            <span class="badge bg-danger rounded-pill px-3">Alertas: {{ total_alertas }}</span>
-        </div>
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+    <div>
+        <span class="section-eyebrow">Reportes hídricos</span>
+        <h1 class="mt-1 mb-0" style="font-size:clamp(1.6rem,3vw,2.1rem);">Historial nacional</h1>
     </div>
-
-    <div class="card-body">
-        {% if alerta %}
-        <div class="alert alert-warning d-flex align-items-center mb-4 border-0 shadow-sm" role="alert">
-            <div>
-                <strong>Atencion Sanitaria:</strong> El promedio de pH ({{ promedio_ph }}) esta fuera del rango seguro (6.5 - 8.5).
-            </div>
-        </div>
+    <div class="d-flex flex-wrap gap-2">
+        {% if promedio_ph is not None %}
+            <span class="pill pill-info">Promedio pH <strong class="num-tabular">{{ promedio_ph }}</strong></span>
         {% endif %}
+        <span class="pill pill-info">Reportes <strong class="num-tabular">{{ total }}</strong></span>
+        <span class="pill pill-danger">Alertas <strong class="num-tabular">{{ total_alertas }}</strong></span>
+        <a href="{% url 'agregar' %}" class="btn-aqua">+ Nuevo</a>
+    </div>
+</div>
 
-        <div class="table-responsive">
-            <table class="table table-hover align-middle">
-                <thead class="table-light">
-                    <tr>
-                        <th>#</th>
-                        <th>Ubicacion</th>
-                        <th>Fuente</th>
-                        <th>Mediciones</th>
-                        <th>Estado</th>
-                        <th>Fecha</th>
-                        <th>Reportado por</th>
-                        {% if user.is_staff %}<th class="text-end">Acciones</th>{% endif %}
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for r in reportes %}
-                    <tr>
-                        <td class="text-muted">#{{ r.id }}</td>
-                        <td class="fw-bold">{{ r.ubicacion.nombre }} <small class="text-muted d-block">{{ r.ubicacion.region }}</small></td>
-                        <td>{{ r.fuente.get_tipo_display }}</td>
-                        <td>
-                            {% for m in r.mediciones.all %}
-                                <span class="badge {% if m.fuera_de_rango %}bg-danger-subtle text-danger{% else %}bg-info-subtle text-info{% endif %} me-1">
-                                    {{ m.parametro.nombre }}: {{ m.valor }}{% if m.parametro.unidad %} {{ m.parametro.unidad }}{% endif %}
-                                </span>
-                            {% empty %}
-                                <span class="text-muted small">sin mediciones</span>
-                            {% endfor %}
-                        </td>
-                        <td>
-                            {% if r.estado == 'pendiente' %}<span class="badge bg-warning text-dark">Pendiente</span>
-                            {% elif r.estado == 'revisado' %}<span class="badge bg-success">Revisado</span>
-                            {% else %}<span class="badge bg-secondary">{{ r.get_estado_display }}</span>{% endif %}
-                        </td>
-                        <td class="small text-muted">{{ r.fecha_reporte|date:"d/m/Y H:i" }}</td>
-                        <td class="small">{{ r.usuario.username|default:"anonimo" }}</td>
-                        {% if user.is_staff %}
-                        <td class="text-end">
-                            <a href="/admin/monitoreo/reporte/{{ r.id }}/change/" class="btn btn-sm btn-outline-primary">Editar</a>
-                            <a href="/admin/monitoreo/reporte/{{ r.id }}/delete/" class="btn btn-sm btn-outline-danger">Eliminar</a>
-                        </td>
+{% if alerta %}
+<div class="glass p-3 mb-4 d-flex align-items-center gap-3" style="border-left:4px solid var(--warning);">
+    <span class="dot" style="background:var(--warning); width:14px; height:14px;"></span>
+    <div>
+        <strong>Atención sanitaria:</strong> el promedio de pH ({{ promedio_ph }}) está fuera del rango seguro (6.5 – 8.5).
+    </div>
+</div>
+{% endif %}
+
+<div class="glass p-2 p-md-3">
+    <div class="table-responsive">
+        <table class="table align-middle mb-0" style="--bs-table-bg:transparent;">
+            <thead>
+                <tr style="color:var(--text-muted); font-size:0.78rem; text-transform:uppercase; letter-spacing:0.04em;">
+                    <th class="border-0">#</th>
+                    <th class="border-0">Ubicación</th>
+                    <th class="border-0">Fuente</th>
+                    <th class="border-0">Mediciones</th>
+                    <th class="border-0">Estado</th>
+                    <th class="border-0">Fecha</th>
+                    <th class="border-0">Reportado por</th>
+                    {% if rol_actual == 'inspector' or rol_actual == 'admin' %}<th class="border-0 text-end">Acciones</th>{% endif %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in reportes %}
+                <tr style="border-top:1px solid rgba(2,62,138,0.08);">
+                    <td class="num-tabular" style="color:var(--text-muted);">#{{ r.id }}</td>
+                    <td>
+                        <span class="fw-semibold">{{ r.ubicacion.nombre }}</span>
+                        <small class="d-block" style="color:var(--text-muted);">{{ r.ubicacion.region }}</small>
+                    </td>
+                    <td>{{ r.fuente.get_tipo_display }}</td>
+                    <td>
+                        {% for m in r.mediciones.all %}
+                            <span class="pill {% if m.fuera_de_rango %}pill-danger{% else %}pill-info{% endif %} me-1 mb-1">
+                                {{ m.parametro.nombre }}: <span class="num-tabular">{{ m.valor }}</span>{% if m.parametro.unidad %} {{ m.parametro.unidad }}{% endif %}
+                            </span>
+                        {% empty %}
+                            <span class="small" style="color:var(--text-muted);">sin mediciones</span>
+                        {% endfor %}
+                    </td>
+                    <td>
+                        {% if r.estado == 'pendiente' %}<span class="pill pill-warn">Pendiente</span>
+                        {% elif r.estado == 'revisado' %}<span class="pill pill-ok">Revisado</span>
+                        {% else %}<span class="pill" style="background:rgba(91,113,134,0.14); color:var(--text-muted);">{{ r.get_estado_display }}</span>{% endif %}
+                    </td>
+                    <td class="small num-tabular" style="color:var(--text-muted);">{{ r.fecha_reporte|date:"d/m/Y H:i" }}</td>
+                    <td class="small">{{ r.usuario.username|default:"anónimo" }}</td>
+                    {% if rol_actual == 'inspector' or rol_actual == 'admin' %}
+                    <td class="text-end text-nowrap">
+                        {% if r.estado != 'revisado' %}
+                        <form method="post" action="{% url 'cambiar_estado' r.id %}" class="d-inline m-0">
+                            {% csrf_token %}
+                            <input type="hidden" name="estado" value="revisado">
+                            <button type="submit" class="btn-ghost py-1 px-2" style="font-size:0.8rem;">Revisar</button>
+                        </form>
                         {% endif %}
-                    </tr>
-                    {% empty %}
-                    <tr>
-                        <td colspan="{% if user.is_staff %}8{% else %}7{% endif %}" class="text-center py-4 text-muted">No hay reportes aun.</td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
+                        {% if r.estado != 'descartado' %}
+                        <form method="post" action="{% url 'cambiar_estado' r.id %}" class="d-inline m-0">
+                            {% csrf_token %}
+                            <input type="hidden" name="estado" value="descartado">
+                            <button type="submit" class="btn-ghost py-1 px-2" style="font-size:0.8rem;">Descartar</button>
+                        </form>
+                        {% endif %}
+                        {% if rol_actual == 'admin' %}
+                        <form method="post" action="{% url 'eliminar_reporte' r.id %}" class="d-inline m-0" onsubmit="return confirm('¿Eliminar el reporte #{{ r.id }}? Esta acción no se puede deshacer.');">
+                            {% csrf_token %}
+                            <button type="submit" class="btn-ghost py-1 px-2" style="font-size:0.8rem; color:var(--danger);">Eliminar</button>
+                        </form>
+                        {% endif %}
+                    </td>
+                    {% endif %}
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="{% if rol_actual == 'inspector' or rol_actual == 'admin' %}8{% else %}7{% endif %}" class="text-center py-5">
+                        <p class="mb-3" style="color:var(--text-muted);">No hay reportes aún.</p>
+                        <a href="{% url 'agregar' %}" class="btn-aqua">Crear el primer reporte</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
     </div>
 </div>
 {% endblock %}
