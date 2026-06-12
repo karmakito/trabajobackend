@@ -1,8 +1,33 @@
 from django.contrib import admin
+from django.contrib.auth.admin import UserAdmin
+from django.contrib.auth.models import User
 from .models import (
     Rol, Perfil, Ubicacion, Fuente, Parametro,
     Reporte, Medicion, Comentario, Alerta,
 )
+
+
+class PerfilInline(admin.StackedInline):
+    model = Perfil
+    can_delete = False
+    extra = 0
+    fields = ('rol', 'estado', 'clave_publica_pgp')
+    verbose_name_plural = 'Perfil (rol y clave PGP)'
+
+
+class UsuarioAdmin(UserAdmin):
+    """Usuario con su Perfil incrustado: el admin cambia el rol desde aquí."""
+    inlines = [PerfilInline]
+    list_display = ('username', 'email', 'rol_usuario', 'is_staff', 'is_superuser')
+
+    @admin.display(description='Rol')
+    def rol_usuario(self, obj):
+        perfil = getattr(obj, 'perfil', None)
+        return perfil.rol.nombre if perfil and perfil.rol else '—'
+
+
+admin.site.unregister(User)
+admin.site.register(User, UsuarioAdmin)
 
 
 @admin.register(Rol)
@@ -13,9 +38,13 @@ class RolAdmin(admin.ModelAdmin):
 
 @admin.register(Perfil)
 class PerfilAdmin(admin.ModelAdmin):
-    list_display = ('usuario', 'rol', 'estado', 'fecha_creacion')
+    list_display = ('usuario', 'rol', 'estado', 'tiene_clave_pgp', 'fecha_creacion')
     list_filter = ('rol', 'estado')
     search_fields = ('usuario__username',)
+
+    @admin.display(boolean=True, description='Clave PGP')
+    def tiene_clave_pgp(self, obj):
+        return bool(obj.clave_publica_pgp.strip())
 
 
 @admin.register(Ubicacion)

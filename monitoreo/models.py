@@ -20,6 +20,7 @@ class Perfil(models.Model):
     usuario = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='perfil')
     rol = models.ForeignKey(Rol, on_delete=models.SET_NULL, null=True, blank=True)
     estado = models.CharField(max_length=50, default='activo')
+    clave_publica_pgp = models.TextField(blank=True, help_text='Clave pública OpenPGP exportada desde Kleopatra (ASCII armor).')
     fecha_creacion = models.DateTimeField(auto_now_add=True)
 
     class Meta:

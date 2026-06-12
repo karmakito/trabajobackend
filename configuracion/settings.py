@@ -132,3 +132,19 @@ STATIC_URL = 'static/'
 LOGIN_URL = 'login'
 LOGIN_REDIRECT_URL = 'inicio'
 LOGOUT_REDIRECT_URL = 'inicio'
+
+
+# Sesiones y cookies
+# La sesión se guarda en la BD (tabla django_session) y se referencia con la
+# cookie 'sessionid' en el navegador.
+SESSION_ENGINE = 'django.contrib.sessions.backends.db'
+SESSION_COOKIE_AGE = 60 * 60 * 8          # 8 horas
+SESSION_EXPIRE_AT_BROWSER_CLOSE = False
+SESSION_SAVE_EVERY_REQUEST = True         # renueva la expiración en cada request
+SESSION_COOKIE_HTTPONLY = True            # la cookie no es accesible por JavaScript
+SESSION_COOKIE_SAMESITE = 'Lax'
+CSRF_COOKIE_HTTPONLY = True
+
+# En producción (DEBUG=False) las cookies solo viajan por HTTPS
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = not DEBUG
