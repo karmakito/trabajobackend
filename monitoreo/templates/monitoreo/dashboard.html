@@ -1,0 +1,144 @@
+{% extends 'monitoreo/base.html' %}
+
+{% block title %}AquaCheck | Panel{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <span class="section-eyebrow">Análisis de datos</span>
+    <h1 class="mt-1 mb-0" style="font-size:clamp(1.6rem,3vw,2.1rem);">Panel de monitoreo</h1>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="glass card-hover p-4 text-center">
+            <h3 class="num-tabular" style="color:var(--aqua-700);">{{ total_reportes }}</h3>
+            <p class="mb-0 small" style="color:var(--text-muted);">Reportes totales</p>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="glass card-hover p-4 text-center">
+            <h3 class="num-tabular text-danger">{{ total_alertas }}</h3>
+            <p class="mb-0 small" style="color:var(--text-muted);">Alertas registradas</p>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="glass card-hover p-4 text-center">
+            <h3 class="num-tabular" style="color:var(--aqua-500);">{{ total_ubicaciones }}</h3>
+            <p class="mb-0 small" style="color:var(--text-muted);">Ubicaciones monitoreadas</p>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="glass p-4 h-100">
+            <span class="section-eyebrow">Evolución</span>
+            <h5 class="mt-1 mb-3">Tendencia de pH (rango seguro 6.5 – 8.5)</h5>
+            <canvas id="chartPh" height="120"></canvas>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="glass p-4 h-100">
+            <span class="section-eyebrow">Severidad</span>
+            <h5 class="mt-1 mb-3">Alertas por nivel</h5>
+            <canvas id="chartNivel"></canvas>
+        </div>
+    </div>
+    <div class="col-lg-7">
+        <div class="glass p-4 h-100">
+            <span class="section-eyebrow">Cobertura</span>
+            <h5 class="mt-1 mb-3">Reportes por región</h5>
+            <canvas id="chartRegion" height="160"></canvas>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="glass p-4 h-100">
+            <span class="section-eyebrow">Flujo de revisión</span>
+            <h5 class="mt-1 mb-3">Reportes por estado</h5>
+            <canvas id="chartEstado"></canvas>
+        </div>
+    </div>
+</div>
+
+{{ datos|json_script:"datos" }}
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+(function() {
+    const d = JSON.parse(document.getElementById('datos').textContent);
+    const azul = '#0077b6', cyan = '#00b4d8', claro = '#90e0ef';
+    Chart.defaults.font.family = "'Inter', sans-serif";
+    Chart.defaults.color = '#5b7186';
+
+    // Tendencia de pH
+    new Chart(document.getElementById('chartPh'), {
+        type: 'line',
+        data: {
+            labels: d.ph_trend.map(p => p.fecha),
+            datasets: [{
+                label: 'pH', data: d.ph_trend.map(p => p.valor),
+                borderColor: azul, backgroundColor: 'rgba(0,180,216,0.15)',
+                fill: true, tension: 0.35, pointRadius: 3, pointBackgroundColor: azul,
+            }]
+        },
+        options: {
+            plugins: {
+                legend: { display: false },
+                tooltip: { callbacks: { afterLabel: (ctx) => d.ph_trend[ctx.dataIndex].lugar } }
+            },
+            scales: {
+                y: { suggestedMin: 4, suggestedMax: 10,
+                     grid: { color: 'rgba(2,62,138,0.06)' } },
+                x: { grid: { display: false } }
+            }
+        }
+    });
+
+    // Alertas por nivel (dona)
+    const coloresNivel = { bajo: claro, medio: cyan, alto: '#f7941d', critico: '#e5384a' };
+    new Chart(document.getElementById('chartNivel'), {
+        type: 'doughnut',
+        data: {
+            labels: d.por_nivel.map(x => x.nivel),
+            datasets: [{
+                data: d.por_nivel.map(x => x.n),
+                backgroundColor: d.por_nivel.map(x => coloresNivel[x.nivel] || claro),
+                borderWidth: 2, borderColor: '#fff',
+            }]
+        },
+        options: { plugins: { legend: { position: 'bottom' } } }
+    });
+
+    // Reportes por región (barras horizontales)
+    new Chart(document.getElementById('chartRegion'), {
+        type: 'bar',
+        data: {
+            labels: d.por_region.map(x => x.region),
+            datasets: [{ label: 'Reportes', data: d.por_region.map(x => x.n), backgroundColor: cyan, borderRadius: 6 }]
+        },
+        options: {
+            indexAxis: 'y',
+            plugins: { legend: { display: false } },
+            scales: { x: { grid: { color: 'rgba(2,62,138,0.06)' }, ticks: { precision: 0 } }, y: { grid: { display: false } } }
+        }
+    });
+
+    // Reportes por estado (dona)
+    const coloresEstado = { pendiente: '#f7941d', revisado: '#14b8a6', descartado: '#5b7186' };
+    new Chart(document.getElementById('chartEstado'), {
+        type: 'doughnut',
+        data: {
+            labels: d.por_estado.map(x => x.estado),
+            datasets: [{
+                data: d.por_estado.map(x => x.n),
+                backgroundColor: d.por_estado.map(x => coloresEstado[x.estado] || claro),
+                borderWidth: 2, borderColor: '#fff',
+            }]
+        },
+        options: { plugins: { legend: { position: 'bottom' } } }
+    });
+})();
+</script>
+{% endblock %}

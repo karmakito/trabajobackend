@@ -5,12 +5,13 @@ from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import UserCreationForm
+from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Avg, Count
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from .models import Reporte, Medicion, Parametro, Alerta, Ubicacion, Comentario
+from .models import Reporte, Medicion, Parametro, Alerta, Ubicacion, Fuente, Comentario
 from .forms import ReporteForm, MedicionFormSet, ClavePGPForm, ComentarioForm
 from .permisos import rol_requerido, rol_de
 from .cifrado import cifrar_para, ErrorCifrado
@@ -95,23 +96,58 @@ def listado(request):
         .prefetch_related('mediciones__parametro')
     )
 
+    # Filtros (GET)
+    f_region = request.GET.get('region', '').strip()
+    f_fuente = request.GET.get('fuente', '').strip()
+    f_estado = request.GET.get('estado', '').strip()
+    f_desde = request.GET.get('desde', '').strip()
+    f_hasta = request.GET.get('hasta', '').strip()
+
+    if f_region:
+        reportes = reportes.filter(ubicacion__region=f_region)
+    if f_fuente:
+        reportes = reportes.filter(fuente_id=f_fuente)
+    if f_estado:
+        reportes = reportes.filter(estado=f_estado)
+    if f_desde:
+        reportes = reportes.filter(fecha_reporte__date__gte=f_desde)
+    if f_hasta:
+        reportes = reportes.filter(fecha_reporte__date__lte=f_hasta)
+
     total = reportes.count()
-    total_alertas = Alerta.objects.count()
+    total_alertas = Alerta.objects.filter(reporte__in=reportes).count()
 
     promedio_ph = (
         Medicion.objects
-        .filter(parametro__nombre__iexact='pH')
+        .filter(reporte__in=reportes, parametro__nombre__iexact='pH')
         .aggregate(p=Avg('valor'))['p']
     )
     promedio_ph = round(promedio_ph, 2) if promedio_ph is not None else None
     alerta_global = bool(promedio_ph and (promedio_ph < 6.5 or promedio_ph > 8.5))
 
+    # Paginación (15 por página, conservando los filtros en los enlaces)
+    paginador = Paginator(reportes, 15)
+    pagina = paginador.get_page(request.GET.get('page'))
+
+    params = request.GET.copy()
+    params.pop('page', None)
+
     contexto = {
-        'reportes': reportes,
+        'reportes': pagina,
+        'pagina': pagina,
         'total': total,
         'total_alertas': total_alertas,
         'promedio_ph': promedio_ph,
         'alerta': alerta_global,
+        'regiones': (
+            Ubicacion.objects.exclude(region='')
+            .values_list('region', flat=True).distinct().order_by('region')
+        ),
+        'fuentes': Fuente.objects.all(),
+        'estados': Reporte.ESTADOS,
+        'filtros': {'region': f_region, 'fuente': f_fuente, 'estado': f_estado,
+                    'desde': f_desde, 'hasta': f_hasta},
+        'querystring': params.urlencode(),
     }
     return render(request, 'monitoreo/listado.html', contexto)
 
@@ -167,6 +203,44 @@ def eliminar_reporte(request, reporte_id):
     reporte = get_object_or_404(Reporte, pk=reporte_id)
     reporte.delete()
     return redirect('listado')
+
+
+def dashboard(request):
+    """Panel con gráficos agregados de la calidad del agua."""
+    # Tendencia de pH (últimas 30 mediciones)
+    mediciones_ph = (
+        Medicion.objects
+        .filter(parametro__nombre__iexact='pH')
+        .select_related('reporte', 'reporte__ubicacion')
+        .order_by('reporte__fecha_reporte')
+    )
+    ph_trend = [
+        {'fecha': m.reporte.fecha_reporte.strftime('%d/%m'),
+         'valor': float(m.valor),
+         'lugar': m.reporte.ubicacion.nombre}
+        for m in mediciones_ph
+    ][-30:]
+
+    por_region = list(
+        Reporte.objects.exclude(ubicacion__region='')
+        .values('ubicacion__region')
+        .annotate(n=Count('id')).order_by('-n')[:10]
+    )
+    por_nivel = list(Alerta.objects.values('nivel').annotate(n=Count('id')).order_by('nivel'))
+    por_estado = list(Reporte.objects.values('estado').annotate(n=Count('id')).order_by('estado'))
+
+    contexto = {
+        'total_reportes': Reporte.objects.count(),
+        'total_alertas': Alerta.objects.count(),
+        'total_ubicaciones': Ubicacion.objects.filter(reportes__isnull=False).distinct().count(),
+        'datos': {
+            'ph_trend': ph_trend,
+            'por_region': [{'region': r['ubicacion__region'], 'n': r['n']} for r in por_region],
+            'por_nivel': [{'nivel': a['nivel'], 'n': a['n']} for a in por_nivel],
+            'por_estado': [{'estado': e['estado'], 'n': e['n']} for e in por_estado],
+        },
+    }
+    return render(request, 'monitoreo/dashboard.html', contexto)
 
 
 @login_required

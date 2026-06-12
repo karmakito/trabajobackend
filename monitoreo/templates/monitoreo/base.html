@@ -228,6 +228,7 @@
 
                 <div class="d-flex align-items-center gap-1 flex-wrap">
                     <a class="nav-pill {% if request.resolver_match.url_name == 'inicio' %}active{% endif %}" href="{% url 'inicio' %}">Inicio</a>
+                    <a class="nav-pill {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}" href="{% url 'dashboard' %}">Panel</a>
                     <a class="nav-pill {% if request.resolver_match.url_name == 'listado' %}active{% endif %}" href="{% url 'listado' %}">Historial</a>
                     <a class="btn-aqua ms-1" href="{% url 'agregar' %}">+ Nuevo registro</a>
 
