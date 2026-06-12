@@ -1,6 +1,7 @@
 from decimal import Decimal
 
 from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import UserCreationForm
@@ -9,9 +10,10 @@ from django.db.models import Avg, Count
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from .models import Reporte, Medicion, Parametro, Alerta, Ubicacion
-from .forms import ReporteForm, MedicionFormSet
-from .permisos import rol_requerido
+from .models import Reporte, Medicion, Parametro, Alerta, Ubicacion, Comentario
+from .forms import ReporteForm, MedicionFormSet, ClavePGPForm, ComentarioForm
+from .permisos import rol_requerido, rol_de
+from .cifrado import cifrar_para, ErrorCifrado
 
 
 def registro(request):
@@ -165,3 +167,54 @@ def eliminar_reporte(request, reporte_id):
     reporte = get_object_or_404(Reporte, pk=reporte_id)
     reporte.delete()
     return redirect('listado')
+
+
+@login_required
+def mi_clave(request):
+    """El usuario pega su clave pública PGP (exportada desde Kleopatra)."""
+    perfil = request.user.perfil
+    if request.method == 'POST':
+        form = ClavePGPForm(request.POST, instance=perfil)
+        if form.is_valid():
+            form.save()
+            messages.success(request, 'Clave PGP guardada. Ya puedes recibir comentarios cifrados.')
+            return redirect('mi_clave')
+    else:
+        form = ClavePGPForm(instance=perfil)
+    return render(request, 'monitoreo/mi_clave.html', {'form': form, 'perfil': perfil})
+
+
+def reporte_detalle(request, reporte_id):
+    reporte = get_object_or_404(
+        Reporte.objects.select_related('ubicacion', 'fuente', 'usuario'),
+        pk=reporte_id,
+    )
+    comentarios = reporte.comentarios.select_related('usuario')
+    puede_comentar = rol_de(request.user) in ('inspector', 'admin')
+    return render(request, 'monitoreo/detalle.html', {
+        'reporte': reporte,
+        'comentarios': comentarios,
+        'puede_comentar': puede_comentar,
+        'form': ComentarioForm(),
+    })
+
+
+@require_POST
+@rol_requerido('inspector', 'admin')
+def agregar_comentario(request, reporte_id):
+    reporte = get_object_or_404(Reporte, pk=reporte_id)
+    form = ComentarioForm(request.POST)
+    if not form.is_valid():
+        return redirect('reporte_detalle', reporte_id=reporte.id)
+
+    autor_reporte = reporte.usuario
+    clave = getattr(getattr(autor_reporte, 'perfil', None), 'clave_publica_pgp', '')
+    try:
+        contenido_cifrado = cifrar_para(clave, form.cleaned_data['contenido'])
+    except ErrorCifrado as e:
+        messages.error(request, f'No se pudo cifrar el comentario: {e}')
+        return redirect('reporte_detalle', reporte_id=reporte.id)
+
+    Comentario.objects.create(reporte=reporte, usuario=request.user, contenido=contenido_cifrado)
+    messages.success(request, 'Comentario cifrado y guardado. Solo el autor del reporte puede leerlo en Kleopatra.')
+    return redirect('reporte_detalle', reporte_id=reporte.id)

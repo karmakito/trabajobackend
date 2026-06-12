@@ -45,7 +45,7 @@
             <tbody>
                 {% for r in reportes %}
                 <tr style="border-top:1px solid rgba(2,62,138,0.08);">
-                    <td class="num-tabular" style="color:var(--text-muted);">#{{ r.id }}</td>
+                    <td class="num-tabular"><a href="{% url 'reporte_detalle' r.id %}" style="color:var(--aqua-700); font-weight:600;">#{{ r.id }}</a></td>
                     <td>
                         <span class="fw-semibold">{{ r.ubicacion.nombre }}</span>
                         <small class="d-block" style="color:var(--text-muted);">{{ r.ubicacion.region }}</small>

@@ -1,6 +1,7 @@
 from django import forms
 from django.forms import inlineformset_factory
-from .models import Reporte, Medicion, Ubicacion
+from .models import Reporte, Medicion, Ubicacion, Perfil
+from .cifrado import es_clave_valida
 
 
 class ReporteForm(forms.ModelForm):
@@ -26,6 +27,37 @@ class UbicacionRapidaForm(forms.ModelForm):
             'latitud': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.0000001'}),
             'longitud': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.0000001'}),
         }
+
+
+class ClavePGPForm(forms.ModelForm):
+    class Meta:
+        model = Perfil
+        fields = ['clave_publica_pgp']
+        widgets = {
+            'clave_publica_pgp': forms.Textarea(attrs={
+                'class': 'form-control',
+                'rows': 12,
+                'placeholder': '-----BEGIN PGP PUBLIC KEY BLOCK-----',
+                'style': 'font-family: monospace; font-size: 0.8rem;',
+            }),
+        }
+        labels = {'clave_publica_pgp': 'Tu clave pública OpenPGP'}
+
+    def clean_clave_publica_pgp(self):
+        clave = self.cleaned_data['clave_publica_pgp'].strip()
+        if clave and not es_clave_valida(clave):
+            raise forms.ValidationError('No es una clave pública PGP válida (debe poder cifrar).')
+        return clave
+
+
+class ComentarioForm(forms.Form):
+    contenido = forms.CharField(
+        label='Comentario (se cifrará para el autor del reporte)',
+        widget=forms.Textarea(attrs={
+            'class': 'form-control', 'rows': 3,
+            'placeholder': 'Escribe la observación; se guardará cifrada con PGP.',
+        }),
+    )
 
 
 MedicionFormSet = inlineformset_factory(

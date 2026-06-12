@@ -1,0 +1,47 @@
+{% extends 'monitoreo/base.html' %}
+
+{% block title %}AquaCheck | Mi clave PGP{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-9">
+        <div class="text-center mb-4">
+            <span class="section-eyebrow">Cifrado de extremo a extremo</span>
+            <h1 class="mt-1 mb-1" style="font-size:clamp(1.6rem,3vw,2.1rem);">Mi clave pública PGP</h1>
+            <p style="color:var(--text-muted);">Sube tu clave pública para recibir comentarios cifrados que solo tú puedas leer.</p>
+        </div>
+
+        <div class="glass p-4 p-md-5 mb-4">
+            <h5 class="mb-3">Cómo obtenerla en Kleopatra</h5>
+            <ol class="mb-0" style="color:var(--text);">
+                <li class="mb-2">Abre <strong>Kleopatra</strong> → <em>File → New Key Pair</em> y crea tu par de claves OpenPGP.</li>
+                <li class="mb-2">Selecciona tu clave → clic derecho → <em>Export…</em> (esto exporta la clave <strong>pública</strong>).</li>
+                <li class="mb-2">Abre el archivo <code>.asc</code> con el bloc de notas y copia todo el contenido.</li>
+                <li>Pégalo abajo y guarda.</li>
+            </ol>
+        </div>
+
+        <form method="post">
+            {% csrf_token %}
+            <div class="glass p-4 p-md-5 mb-4">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <label class="form-label mb-0" for="{{ form.clave_publica_pgp.id_for_label }}">{{ form.clave_publica_pgp.label }}</label>
+                    {% if perfil.clave_publica_pgp %}
+                        <span class="pill pill-ok">Clave cargada</span>
+                    {% else %}
+                        <span class="pill pill-warn">Sin clave</span>
+                    {% endif %}
+                </div>
+                {{ form.clave_publica_pgp }}
+                {% if form.clave_publica_pgp.errors %}<div class="text-danger small mt-2">{{ form.clave_publica_pgp.errors|join:" " }}</div>{% endif %}
+                <small class="d-block mt-2" style="color:var(--text-muted);">
+                    Solo la clave <strong>pública</strong>. Nunca pegues tu clave privada — esa se queda en Kleopatra.
+                </small>
+            </div>
+            <div class="text-center">
+                <button type="submit" class="btn-aqua px-5 py-3">Guardar clave</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
